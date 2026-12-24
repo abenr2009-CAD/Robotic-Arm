@@ -1,0 +1,31 @@
+# VS Code configuration
+.vscode/
+
+# Arduino build files
+build/
+*.bin
+*.elf
+*.hex
+*.o
+*.a
+*.map
+
+# Raw footage
+media/videos/
+*.mov
+*.MOV
+*.mp4
+*.MP4
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+
+# Credentials
+.env
+arduino_secrets.h
