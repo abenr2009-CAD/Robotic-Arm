@@ -1,0 +1,8 @@
+All four holes found before editing.
+V3 / Wrist: hole now 5.3 mm, removed 6.067 mm3 (expected 6.067)
+V3 / Hand: hole now 5.3 mm, removed 2.427 mm3 (expected 2.427)
+V3 saved: True
+part file / Wrist: hole now 5.3 mm, removed 6.067 mm3 (expected 6.067)
+V3 - Wrist saved: True
+part file / Hand: hole now 5.3 mm, removed 2.427 mm3 (expected 2.427)
+V3 - Hand saved: True
