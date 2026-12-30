@@ -25,6 +25,7 @@ Record one row per run. Keep earlier results when repeating a test. Mark a check
 | 06A | 2026-12-27 | Shared I²C bus | Check whether the two OLEDs have distinct addresses on A4/A5. | The scan returned 0x3C, 0x40 and 0x70. Both OLEDs showed the same image, confirming a shared display address. | **Pass** |
 | 06B | 2026-12-27 | [Independent OLEDs](../tests/micropython/test_06b.py) | Address each OLED at 0x3C on a separate bus. | Independent output confirmed during 06C on A4/A5 and A0/A1. | **Pass** |
 | 06C | 2026-12-27 | [Dual OLED control and V4 simulation](../tests/micropython/test_06c.py) | Update joint controls and the simulated arm together during manual movement and pose playback. | Both displays updated during encoder control, recording and playback. The arm view used commanded pulses to estimate joint positions. | **Pass** |
+| 06D | 2026-12-30 | Coordinated motion and smooth playback | Synchronise servo commands using smooth acceleration and deceleration | Bench test passed | **Pass** |
 | Planned | — | Six rotary encoders | Each encoder controls its assigned servo independently | — | Not run |
 | 06 | — | Coordinated motion | Reach all targets together without overshooting or exceeding speed limits | — | Not run |
 | 07 | — | Joint calibration | Record each joint’s centre and limits and verify that commands stay within them | — | Not run |

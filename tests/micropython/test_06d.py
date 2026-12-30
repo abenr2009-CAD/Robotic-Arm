@@ -12,6 +12,7 @@ from encoder import RotaryEncoder
 from oled import SH1106
 from pca9685 import PCA9685
 
+
 PINS = ((5, 6, 7), (8, 9, 10), (17, 18, 21))
 NAMES = ('Base', 'Shoulder', 'Elbow', 'Roll', 'Pitch', 'Gripper')
 MODES = ('ARM', 'WRIST')
