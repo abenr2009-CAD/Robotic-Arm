@@ -1,5 +1,5 @@
-"""06C. Loose servos only. Start with servo supply OFF and horns removed.
-mpremote connect COM9 mount firmware/micropython run tests/micropython/test_06c.py
+"""06E. Loose servos only. Start with servo supply OFF and horns removed.
+mpremote connect COM9 mount firmware/micropython run tests/micropython/test_06e.py
 """
 import sys
 import os
@@ -28,6 +28,8 @@ PERIOD_MS = 20
 MIN_MOVE_MS = 1000
 MAX_SPEED_US_S = 500
 POSE_PAUSE_MS = 700
+POSE_FILE = "/poses_06e.json"
+MAX_POSES = 20
 
 
 def calibration(root):
@@ -217,6 +219,81 @@ def motion_pulse(start, target, elapsed, duration):
 
     return round(start + (target - start) * progress)
 
+
+def validate_poses(data, limits):
+    if type(data) is not list or len(data) > MAX_POSES:
+        raise ValueError('Invalid pose list')
+    for pose in data:
+        if type(pose) is not list or len(pose) != 6:
+            raise ValueError('Invalid pose shape')
+        if all(p is None for p in pose):
+            raise ValueError('Empty pose')
+        for ch, pulse in enumerate(pose):
+            lo, hi = limits[ch]
+            if pulse is not None and (type(pulse) is not int or not lo <= pulse <= hi):
+                raise ValueError('Invalid pulse on CH%d' % ch)
+    return data
+
+
+def read_poses(path, limits):
+    try:
+        with open(path, 'r') as f:
+            data = json.loads(f.read())
+    except OSError as exc:
+        if exc.args and exc.args[0] == 2:
+            return None
+        raise
+    return validate_poses(data, limits)
+
+
+def sync_flash():
+    if hasattr(os, 'sync'):
+        os.sync()
+
+
+def load_poses(limits):
+    poses = read_poses(POSE_FILE, limits)
+    if poses is not None:
+        return poses
+    # A reset during a two-step rename can leave the last save here.
+    backup = POSE_FILE + '.bak'
+    poses = read_poses(backup, limits)
+    if poses is None:
+        return []
+    os.rename(backup, POSE_FILE)
+    sync_flash()
+    return poses
+
+
+def save_poses(poses, limits):
+    validate_poses(poses, limits)
+    temp = POSE_FILE + '.tmp'
+    backup = POSE_FILE + '.bak'
+    with open(temp, 'w') as f:
+        f.write(json.dumps(poses))
+    sync_flash()
+    if read_poses(temp, limits) != poses:
+        raise OSError('Pose file verification failed')
+
+    try:
+        os.rename(temp, POSE_FILE)
+    except OSError as exc:
+        # Some filesystems reject a rename over an existing file (EEXIST).
+        if not exc.args or exc.args[0] != 17:
+            raise
+        try:
+            os.remove(backup)
+        except OSError as err:
+            if not err.args or err.args[0] != 2:
+                raise
+        os.rename(POSE_FILE, backup)
+        sync_flash()
+        os.rename(temp, POSE_FILE)
+        sync_flash()
+        os.remove(backup)
+    sync_flash()
+
+
 def main():
     bus = I2C(0, sda=Pin(11), scl=Pin(12), freq=100000)
     driver = PCA9685(bus)
@@ -235,7 +312,12 @@ def main():
         active = 0
         values = [None] * 6
         mode = 0
-        poses = []
+        try:
+            poses = load_poses(limits)
+        except ValueError:
+            print('Invalid saved poses. PWM off. Check', POSE_FILE, 'and calibration.')
+            raise
+        print("Loaded %d saved poses" % len(poses))
         playing = -1
         reached = None
         motion = None
@@ -243,10 +325,12 @@ def main():
         screen.show()
         simulate(view, values, centres, limits, active)
         view.show()
-        print('06D READY - PWM off. Secure loose servos without horns. Switch servo power on.')
-        print('Tap to centre, turn to move. Turn: 50 us. Hold + turn: 10 us fine control. Hold 1 still for 1s to switch. Ctrl-C stops.')
-        print('Hold 2 still for 1s to capture a pose. Hold 3 for 1s and release to play once.')
-        print('Any button or turn stops playback and disables PWM. Up to 20 poses in RAM.')
+        print('06E READY - PWM off. Secure loose servos without horns. Switch servo power on.')
+        print('Tap to centre, turn to move. Turn: 50 us. Hold + turn: 10 us fine control. Hold 1 still for 1s to switch.')
+        print('To exit, press encoders 1 and 3 together. Wait for PWM disabled.')
+        print('Hold 2 for 1-4s and release to save a pose. Hold 3 for 1s and release to play once.')
+        print('Any button or turn stops playback and disables PWM. Up to 20 poses saved to ESP32 flash.')
+        print('Hold encoder 2 for 5s and release to clear saved poses.')
         pressed = [None] * 3
         adjusted = [False] * 3
         blocked = True
@@ -258,6 +342,10 @@ def main():
                 turns.append(knob.read_rotation())
                 knob.button_pressed()
             now = ticks_ms()
+            # Exit on the Nano so the finally block runs before mpremote unmounts.
+            if (not enc[0].stable_button and not enc[2].stable_button
+                    and not enc[0].last_button and not enc[2].last_button):
+                break
             if playing >= 0:
                 if any(turns) or any(not knob.last_button for knob in enc):
                     disable_all(driver)
@@ -278,9 +366,7 @@ def main():
                             print('Playback complete - holding final pose')
                         else:
                             goals = list(poses[playing])
-                            motion = plan_motion(
-    values, goals, centres, now
-)
+                            motion = plan_motion(values, goals, centres, now)
                             print('Playing pose', playing + 1)
             elif blocked:
                 if all(k.stable_button and k.last_button for k in enc):
@@ -317,14 +403,20 @@ def main():
                             if goals != values or any(not k.last_button for k in enc):
                                 print('Wait for motion to finish and release all buttons')
                             elif i == 1:
-                                if len(poses) >= 20:
-                                    print('Memory full - restart for a new sequence')
+                                if held >= 5000:
+                                    save_poses([], limits)
+                                    poses = []
+                                    print('Saved poses cleared')
+                                elif len(poses) >= MAX_POSES:
+                                    print('Memory full - hold encoder 2 for 5s to clear')
                                 elif not any(values):
                                     print('Activate at least one channel first')
                                 elif poses and poses[-1] == values:
                                     print('Move before saving another pose')
                                 else:
-                                    poses.append(list(values))
+                                    updated = poses + [list(values)]
+                                    save_poses(updated, limits)
+                                    poses = updated
                                     print('Saved pose', len(poses), values)
                             elif len(poses) < 2:
                                 print('Record at least two poses first')
@@ -332,9 +424,7 @@ def main():
                                 playing = 0
                                 reached = None
                                 goals = list(poses[0])
-                                motion = plan_motion(
-    values, goals, centres, now
-)
+                                motion = plan_motion(values, goals, centres, now)
                                 print('Playing pose 1')
                             blocked = dirty = True
                             pressed = [None] * 3
@@ -398,7 +488,7 @@ def main():
             else:
                 sleep_ms(1)
     except KeyboardInterrupt:
-        print('Stopping 06D')
+        print('Stopping 06E')
     finally:
         disable_all(driver)
         print('CH0-5 PWM disabled. Switch servo supply off.')
