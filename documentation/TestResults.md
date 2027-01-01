@@ -27,8 +27,6 @@ Record one row per run. Keep earlier results when repeating a test. Mark a check
 | 06C | 2026-12-27 | [Dual OLED control and V4 simulation](../tests/micropython/test_06c.py) | Update joint controls and the simulated arm together during manual movement and pose playback. | Both displays updated during encoder control, recording and playback. The arm view used commanded pulses to estimate joint positions. | **Pass** |
 | 06D | 2026-12-30 | Coordinated motion and smooth playback | Synchronise servo commands using smooth acceleration and deceleration | Bench test passed | **Pass** |
 | 06E | 2026-12-31 | [Saved poses and playback](../tests/micropython/test_06e.py) | Reload saved poses after restarting the script and play them in order. | Loaded all three saved poses, played poses 1 to 3 and held the final pose. Bench test passed. | **Pass** |
-| Planned | — | Six rotary encoders | Each encoder controls its assigned servo independently | — | Not run |
-| 06 | — | Coordinated motion | Reach all targets together without overshooting or exceeding speed limits | — | Not run |
 | 07 | — | Joint calibration | Record each joint’s centre and limits and verify that commands stay within them | — | Not run |
 
 ## Repeat test 01
